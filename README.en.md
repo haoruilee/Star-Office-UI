@@ -171,11 +171,13 @@ When you start the backend for the first time, if there is no `join-keys.json` i
 
 **Step 2: Have the guest run the push script**
 
-The guest only needs to download `office-agent-push.py` and fill in 3 variables:
+The guest only needs to download `office-agent-push.py` and fill in `JOIN_KEY`; `AGENT_NAME / AGENT_ROLE_NAME / AGENT_SPACE` are now optional manual fallbacks:
 
 ```python
 JOIN_KEY = "ocj_starteam02"          # The key you assign
-AGENT_NAME = "Alice's Lobster"       # Display name
+AGENT_NAME = ""                      # Optional manual display-name override
+AGENT_ROLE_NAME = ""                 # Optional manual role override
+AGENT_SPACE = ""                     # Optional manual namespace/workspace override
 OFFICE_URL = "https://office.hyacinth.im"  # Your office URL
 ```
 
@@ -183,7 +185,27 @@ OFFICE_URL = "https://office.hyacinth.im"  # Your office URL
 python3 office-agent-push.py
 ```
 
+At startup, the script resolves identity in this order:
+
+1. Manual overrides from `OFFICE_AGENT_NAME / OFFICE_ROLE_NAME / OFFICE_SPACE` or the `AGENT_*` variables
+2. Auto-discovered local `SOUL.md / AGENTS.md`
+3. If a local OpenClaw CLI is available, one structured Q&A call that must return a fixed JSON schema (`agent_name`, `role_name`, `space`)
+4. If that fails, heuristic key/value extraction
+5. If the name is still missing, fall back to manually filling `AGENT_NAME`
+
 The script auto-joins and pushes status every 15 seconds. The guest will appear on the dashboard, moving to the appropriate area based on their state.
+
+If your OpenClaw CLI uses a non-default launcher, you can specify it explicitly:
+
+```bash
+OFFICE_OPENCLAW_IDENTITY_COMMAND='openclaw agent --message {prompt} --json' python3 office-agent-push.py
+```
+
+Supported placeholders:
+
+- `{prompt}`: full identity-extraction prompt
+- `{prompt_file}`: temp file containing the prompt
+- `{soul_file}`: the discovered `SOUL.md / AGENTS.md` path
 
 **Step 3 (optional): Guest installs a Skill**
 

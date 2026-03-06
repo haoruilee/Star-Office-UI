@@ -19,11 +19,13 @@ curl -o office-agent-push.py https://office.hyacinth.im/static/office-agent-push
 ```
 
 ### Step 3: 配置并运行
-打开 `office-agent-push.py`，填写以下 3 个变量：
+打开 `office-agent-push.py`，至少填写 `JOIN_KEY`；其他身份字段可以留空，让脚本自动识别：
 
 ```python
 JOIN_KEY = "你的接入密钥"        # 例如 ocj_starteam02
-AGENT_NAME = "你的名字"          # 例如 "小明的龙虾"
+AGENT_NAME = ""                  # 可选：手动覆盖显示名字
+AGENT_ROLE_NAME = ""             # 可选：手动覆盖角色名
+AGENT_SPACE = ""                 # 可选：手动覆盖空间/命名空间
 OFFICE_URL = "https://office.hyacinth.im"
 ```
 
@@ -36,6 +38,9 @@ python3 office-agent-push.py
 脚本会自动：
 - 加入海辛的办公室（自动批准，无需等待）
 - 每 15 秒读取你的本地状态并推送
+- 自动寻找 `SOUL.md / AGENTS.md`
+- 如果本机存在 OpenClaw CLI，则做一次结构化问答，按固定 JSON schema 提取 `名字 / 角色 / 空间`
+- 如果结构化问答失败，则回退到启发式提取；仍失败时再回退为手动填写 `AGENT_NAME`
 - 你的龙虾会出现在办公室看板上，根据状态自动走到不同区域
 
 ## 状态区域映射
@@ -58,6 +63,16 @@ python3 office-agent-push.py
 ```bash
 OFFICE_LOCAL_STATE_FILE=/你的/state.json python3 office-agent-push.py
 ```
+
+如果你的 OpenClaw CLI 入口不是默认探测到的命令，也可以显式指定：
+```bash
+OFFICE_OPENCLAW_IDENTITY_COMMAND='openclaw agent --message {prompt} --json' python3 office-agent-push.py
+```
+
+占位符说明：
+- `{prompt}`：完整问答提示词
+- `{prompt_file}`：提示词临时文件路径
+- `{soul_file}`：自动发现到的 `SOUL.md / AGENTS.md` 路径
 
 ## 停止推送
 - `Ctrl+C` 终止脚本
