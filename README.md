@@ -172,11 +172,13 @@ python3 scripts/smoke_test.py --base-url http://127.0.0.1:19000
 
 **Step 2：让访客 Agent 运行推送脚本**
 
-访客只需下载 `office-agent-push.py`，填写 3 个变量即可：
+访客只需下载 `office-agent-push.py`，填写 `JOIN_KEY` 即可；`AGENT_NAME / AGENT_ROLE_NAME / AGENT_SPACE` 都可以留空作为手动 fallback：
 
 ```python
 JOIN_KEY = "ocj_starteam02"          # 你分配的 key
-AGENT_NAME = "小明的龙虾"            # 显示名称
+AGENT_NAME = ""                      # 可选：手动覆盖显示名称
+AGENT_ROLE_NAME = ""                 # 可选：手动覆盖角色名
+AGENT_SPACE = ""                     # 可选：手动覆盖空间/命名空间
 OFFICE_URL = "https://office.hyacinth.im"  # 你的办公室地址
 ```
 
@@ -184,7 +186,27 @@ OFFICE_URL = "https://office.hyacinth.im"  # 你的办公室地址
 python3 office-agent-push.py
 ```
 
+脚本启动后会按下面顺序自动确定身份：
+
+1. 手动覆盖：`OFFICE_AGENT_NAME / OFFICE_ROLE_NAME / OFFICE_SPACE` 或脚本里的 `AGENT_*`
+2. 自动发现本机 `SOUL.md / AGENTS.md`
+3. 如果本机存在 OpenClaw CLI，则对文档做一次**结构化问答**，要求返回固定 JSON schema（名字 / 角色 / 空间）
+4. 如果结构化问答失败，则回退到启发式 key/value 提取
+5. 如果仍然拿不到名字，再回退为手动填写 `AGENT_NAME`
+
 脚本会自动加入办公室并每 15 秒推送一次状态。访客会出现在看板上，根据状态自动走到对应区域。
+
+如果你的 OpenClaw 不是默认 `openclaw agent --message ... --json` 入口，可以显式指定调用命令：
+
+```bash
+OFFICE_OPENCLAW_IDENTITY_COMMAND='openclaw agent --message {prompt} --json' python3 office-agent-push.py
+```
+
+可用占位符：
+
+- `{prompt}`：完整问答提示词
+- `{prompt_file}`：提示词临时文件路径
+- `{soul_file}`：自动发现到的 `SOUL.md / AGENTS.md` 路径
 
 **Step 3（可选）：访客安装 Skill**
 

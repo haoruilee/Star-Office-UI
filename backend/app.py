@@ -290,6 +290,9 @@ DEFAULT_AGENTS = [
     {
         "agentId": "star",
         "name": "Star",
+        "roleName": "",
+        "space": "",
+        "identitySource": "local",
         "isMain": True,
         "state": "idle",
         "detail": "待命中，随时准备为你服务",
@@ -561,6 +564,12 @@ def normalize_agent_state(s):
     if s_lower in VALID_AGENT_STATES:
         return s_lower
     return 'idle'
+
+
+def normalize_identity_text(value: str, max_len: int = 64) -> str:
+    if value is None:
+        return ""
+    return " ".join(str(value).strip().split())[:max_len]
 
 
 # User-facing model aliases -> provider model ids
@@ -940,10 +949,16 @@ def join_agent():
         if not isinstance(data, dict) or not data.get("name"):
             return jsonify({"ok": False, "msg": "请提供名字"}), 400
 
-        name = data["name"].strip()
+        name = normalize_identity_text(data["name"], 32)
         state = data.get("state", "idle")
-        detail = data.get("detail", "")
+        detail = normalize_identity_text(data.get("detail", ""), 160)
         join_key = data.get("joinKey", "").strip()
+        role_name = normalize_identity_text(data.get("roleName", ""), 48)
+        space = normalize_identity_text(data.get("space", ""), 48)
+        identity_source = normalize_identity_text(data.get("identitySource", ""), 48)
+
+        if not name:
+            return jsonify({"ok": False, "msg": "请提供名字"}), 400
 
         # Normalize state early for compatibility
         state = normalize_agent_state(state)
@@ -1025,12 +1040,19 @@ def join_agent():
                 return jsonify({"ok": False, "msg": f"该接入密钥当前并发已达上限（{max_concurrent}），请稍后或换另一个 key"}), 429
 
             if existing:
+                existing["name"] = name
                 existing["state"] = state
                 existing["detail"] = detail
                 existing["updated_at"] = datetime.now().isoformat()
                 existing["area"] = state_to_area(state)
                 existing["source"] = "remote-openclaw"
                 existing["joinKey"] = join_key
+                if role_name:
+                    existing["roleName"] = role_name
+                if space:
+                    existing["space"] = space
+                if identity_source:
+                    existing["identitySource"] = identity_source
                 existing["authStatus"] = "approved"
                 existing["authApprovedAt"] = datetime.now().isoformat()
                 existing["authExpiresAt"] = (datetime.now() + timedelta(hours=24)).isoformat()
@@ -1047,6 +1069,9 @@ def join_agent():
                 agents.append({
                     "agentId": agent_id,
                     "name": name,
+                    "roleName": role_name,
+                    "space": space,
+                    "identitySource": identity_source,
                     "isMain": False,
                     "state": state,
                     "detail": detail,
@@ -1152,8 +1177,11 @@ def agent_push():
         agent_id = (data.get("agentId") or "").strip()
         join_key = (data.get("joinKey") or "").strip()
         state = (data.get("state") or "").strip()
-        detail = (data.get("detail") or "").strip()
-        name = (data.get("name") or "").strip()
+        detail = normalize_identity_text(data.get("detail") or "", 160)
+        name = normalize_identity_text(data.get("name") or "", 32)
+        role_name = normalize_identity_text(data.get("roleName") or "", 48)
+        space = normalize_identity_text(data.get("space") or "", 48)
+        identity_source = normalize_identity_text(data.get("identitySource") or "", 48)
 
         if not agent_id or not join_key or not state:
             return jsonify({"ok": False, "msg": "缺少 agentId/joinKey/state"}), 400
@@ -1199,6 +1227,12 @@ def agent_push():
         target["detail"] = detail
         if name:
             target["name"] = name
+        if role_name:
+            target["roleName"] = role_name
+        if space:
+            target["space"] = space
+        if identity_source:
+            target["identitySource"] = identity_source
         target["updated_at"] = datetime.now().isoformat()
         target["area"] = state_to_area(state)
         target["source"] = "remote-openclaw"
